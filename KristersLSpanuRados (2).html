@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>¡Dispara y Aprende!</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Nunito', sans-serif;
+  }
+  canvas { display: block; border: 3px solid #c60b1e; box-shadow: 0 0 40px #c60b1e88, 0 0 80px #00000088; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<script>
+// ============================================================
+// ===== PUT SPANISH WORD SETS HERE =====
+// Each set: [LatvianWord, CorrectSpanishWord, IncorrectSpanish1, IncorrectSpanish2]
+// The game randomly assigns which wall shows the correct word.
+// ============================================================
+const WORD_SETS = [
+  // LatvianWord1, CorrectSpanishWord1, IncorrectSpanishWord1, IncorrectSpanishWord2
+  ["Suns",      "Perro",    "Gato",    "Pajaro"],
+  // LatvianWord2, CorrectSpanishWord2, IncorrectSpanishWord3, IncorrectSpanishWord4
+  ["Kaķis",     "Gato",     "Perro",   "Raton"],
+  // LatvianWord3, CorrectSpanishWord3, IncorrectSpanishWord5, IncorrectSpanishWord6
+  ["Maja",      "Casa",     "Calle",   "Ciudad"],
+  // LatvianWord4, CorrectSpanishWord4, IncorrectSpanishWord7, IncorrectSpanishWord8
+  ["Ābols",     "Manzana",  "Naranja", "Platano"],
+  // LatvianWord5, CorrectSpanishWord5, IncorrectSpanishWord9, IncorrectSpanishWord10
+  ["Ūdens",     "Agua",     "Fuego",   "Tierra"],
+  // LatvianWord6, CorrectSpanishWord6, IncorrectSpanishWord11, IncorrectSpanishWord12
+  ["Grāmata",   "Libro",    "Lapiz",   "Mesa"],
+  // LatvianWord7, CorrectSpanishWord7, IncorrectSpanishWord13, IncorrectSpanishWord14
+  ["Skola",     "Escuela",  "Iglesia", "Hospital"],
+  // LatvianWord8, CorrectSpanishWord8, IncorrectSpanishWord15, IncorrectSpanishWord16
+  ["Zvaigzne",  "Estrella", "Luna",    "Sol"],
+  // LatvianWord9, CorrectSpanishWord9, IncorrectSpanishWord17, IncorrectSpanishWord18
+  ["Rakstāmgalds",  "Escritorio", "Mano",    "Dos"],
+  // LatvianWord10, CorrectSpanishWord10, IncorrectSpanishWord19, IncorrectSpanishWord20
+  ["Spēle",  "Juego", "Abuelo",    "Boligrafo"],
+  // LatvianWord11, CorrectSpanishWord11, IncorrectSpanishWord21, IncorrectSpanishWord22
+  ["Mats",      "Pelo",       "Juego",    "Abuelo"],
+  // LatvianWord12, CorrectSpanishWord12, IncorrectSpanishWord23, IncorrectSpanishWord24
+  ["Plecs",     "Hombro",     "Queso",    "Cama"],
+  // LatvianWord13, CorrectSpanishWord13, IncorrectSpanishWord25, IncorrectSpanishWord26
+  ["Zarna",     "Intestino",  "Lluvia",   "Padre"],
+  // LatvianWord14, CorrectSpanishWord14, IncorrectSpanishWord27, IncorrectSpanishWord28
+  ["Plaušas",   "Pulmones",   "Tenedor",  "Veinte"],
+  // LatvianWord15, CorrectSpanishWord15, IncorrectSpanishWord29, IncorrectSpanishWord30
+  ["Sirds",     "Corazon",    "Ducha",    "Escritorio"],
+  // LatvianWord16, CorrectSpanishWord16, IncorrectSpanishWord31, IncorrectSpanishWord32
+  ["Lietus",    "Lluvia",     "Helado",   "Cocina"],
+  // LatvianWord17, CorrectSpanishWord17, IncorrectSpanishWord33, IncorrectSpanishWord34
+  ["Siers",     "Queso",      "Pulmones", "Spele"],
+  // LatvianWord18, CorrectSpanishWord18, IncorrectSpanishWord35, IncorrectSpanishWord36
+  ["Četrdesmit","Cuarenta",   "Intestino","Pelo"],
+  // LatvianWord19, CorrectSpanishWord19, IncorrectSpanishWord37, IncorrectSpanishWord38
+  ["Divdesmit", "Veinte",     "Corazon",  "Lluvia"],
+  // LatvianWord20, CorrectSpanishWord20, IncorrectSpanishWord39, IncorrectSpanishWord40
+  ["Saldējums", "Helado",     "Padre",    "Cuarenta"],
+  // LatvianWord21, CorrectSpanishWord21, IncorrectSpanishWord41, IncorrectSpanishWord42
+  ["Dakša",     "Tenedor",    "Veinte",   "Hombro"],
+  // LatvianWord22, CorrectSpanishWord22, IncorrectSpanishWord43, IncorrectSpanishWord44
+  ["Duša",      "Ducha",      "Queso",    "Intestino"],
+  // LatvianWord23, CorrectSpanishWord23, IncorrectSpanishWord45, IncorrectSpanishWord46
+  ["Gulta",     "Cama",       "Helado",   "Tenedor"],
+  // LatvianWord24, CorrectSpanishWord24, IncorrectSpanishWord47, IncorrectSpanishWord48
+  ["Virtuve",   "Cocina",     "Hombro",   "Ducha"],
+  // LatvianWord25, CorrectSpanishWord25, IncorrectSpanishWord49, IncorrectSpanishWord50
+  ["Tēvs",      "Padre",      "Cama",     "Pulmones"],
+];
+// ============================================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 900, H = 550;
+canvas.width = W; canvas.height = H;
+
+// State
+let gameState = 'menu'; // 'menu' | 'instructions' | 'playing' | 'dead'
+let score = 0, highScore = 0, bullets = 5;
+let walls = [], projectiles = [], particles = [];
+let flagOffset = 0, currentSetIndex = 0, shuffledSets = [];
+let currentLatvianWord = '';
+
+const FLAG_RED = '#c60b1e', FLAG_YELLOW = '#f1bf00';
+const BRICK_DARK = '#8B4513', BRICK_MID = '#A0522D', BRICK_LIGHT = '#CD853F', MORTAR = '#D2B48C';
+const player = { x: 60, y: H / 2, w: 38, h: 54, gap: 18 };
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function resetGame() {
+  score = 0; bullets = 5;
+  walls = []; projectiles = []; particles = [];
+  shuffledSets = shuffle(WORD_SETS);
+  currentSetIndex = 0;
+  spawnWallSet();
+}
+
+function buildWallSet(setIndex) {
+  const set = shuffledSets[setIndex % shuffledSets.length];
+  const latvian = set[0], correct = set[1], wrong1 = set[2], wrong2 = set[3];
+  const correctSlot = Math.floor(Math.random() * 3);
+  const words = ['', '', ''];
+  words[correctSlot] = correct;
+  const incorrects = shuffle([wrong1, wrong2]);
+  let ii = 0;
+  for (let i = 0; i < 3; i++) if (i !== correctSlot) words[i] = incorrects[ii++];
+  return { latvian, words, correctSlot };
+}
+
+function spawnWallSet() {
+  const built = buildWallSet(currentSetIndex);
+  currentLatvianWord = built.latvian;
+  const wallH = 120, gap = 30;
+  const totalH = 3 * wallH + 2 * gap;
+  const startY = (H - totalH) / 2;
+  walls = [];
+  for (let i = 0; i < 3; i++) {
+    walls.push({
+      x: W + 10, y: startY + i * (wallH + gap),
+      w: 110, h: wallH,
+      word: built.words[i],
+      isCorrect: i === built.correctSlot,
+      speed: 1.4, flash: 0,
+    });
+  }
+  currentSetIndex++;
+}
+
+function spawnParticles(x, y, color, count) {
+  count = count || 14;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 4;
+    particles.push({ x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
+      life: 1, decay: 0.025 + Math.random() * 0.03, r: 4 + Math.random() * 5, color });
+  }
+}
+
+let mouseX = 0, mouseY = 0;
+canvas.addEventListener('mousemove', function(e) {
+  const r = canvas.getBoundingClientRect();
+  mouseX = (e.clientX - r.left) * (W / r.width);
+  mouseY = (e.clientY - r.top)  * (H / r.height);
+});
+
+canvas.addEventListener('click', function(e) {
+  const r = canvas.getBoundingClientRect();
+  const cx = (e.clientX - r.left) * (W / r.width);
+  const cy = (e.clientY - r.top)  * (H / r.height);
+
+  if (gameState === 'menu') {
+    if (cx > W/2-100 && cx < W/2+100 && cy > 222 && cy < 276) { resetGame(); gameState = 'playing'; return; }
+    if (cx > W/2-100 && cx < W/2+100 && cy > 292 && cy < 346) { gameState = 'instructions'; return; }
+    if (cx > W/2-100 && cx < W/2+100 && cy > 362 && cy < 416) { window.close(); return; }
+    return;
+  }
+
+  if (gameState === 'instructions') {
+    if (cx > W/2-125 && cx < W/2+125 && cy > 482 && cy < 522) { gameState = 'menu'; }
+    return;
+  }
+
+  if (gameState === 'dead') {
+    if (cx > W/2-110 && cx < W/2+110 && cy > 313 && cy < 367) { resetGame(); gameState = 'playing'; return; }
+    if (cx > W/2-110 && cx < W/2+110 && cy > 383 && cy < 437) { gameState = 'menu'; return; }
+    return;
+  }
+
+  if (gameState === 'playing' && bullets > 0) {
+    const px = player.x + player.w / 2, py = player.y;
+    const dx = cx - px, dy = cy - py;
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    projectiles.push({ x: px, y: py, vx: (dx/len)*9, vy: (dy/len)*9, r: 14, life: 1 });
+    bullets--;
+  }
+});
+
+// ── Draw helpers ───────────────────────────────────────────
+function roundRect(x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (stroke) ctx.stroke();
+}
+
+function btn(label, cx, cy, bw, bh, color, hoverColor, textColor, fontSize) {
+  const hov = mouseX > cx-bw/2 && mouseX < cx+bw/2 && mouseY > cy-bh/2 && mouseY < cy+bh/2;
+  ctx.fillStyle = hov ? hoverColor : color;
+  roundRect(cx-bw/2, cy-bh/2, bw, bh, 12, true, false);
+  ctx.fillStyle = textColor;
+  ctx.font = 'bold ' + fontSize + 'px "Bangers", cursive';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, cy);
+}
+
+function drawFlag() {
+  flagOffset = (flagOffset + 0.5) % 120;
+  const s = H / 3;
+  ctx.fillStyle = FLAG_RED;    ctx.fillRect(0, 0, W, s);
+  ctx.fillStyle = FLAG_YELLOW; ctx.fillRect(0, s, W, s);
+  ctx.fillStyle = FLAG_RED;    ctx.fillRect(0, s*2, W, s);
+  for (let x = -120 + flagOffset; x < W; x += 120) {
+    const g = ctx.createLinearGradient(x, 0, x+60, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.06)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, 60, H);
+  }
+}
+
+function drawBrickWall(wall) {
+  const x = wall.x, y = wall.y, w = wall.w, h = wall.h, word = wall.word, flash = wall.flash;
+  const brickH = 18, brickW = 35, mortar = 3;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = MORTAR; ctx.fillRect(x, y, w, h);
+  for (let row = 0; row * (brickH + mortar) < h; row++) {
+    const by = y + row * (brickH + mortar);
+    const offset = (row % 2 === 0) ? 0 : brickW / 2;
+    for (let col = -1; col * (brickW + mortar) < w + brickW; col++) {
+      const bx = x + col * (brickW + mortar) - offset;
+      const shade = (row + col) % 3;
+      ctx.fillStyle = shade === 0 ? BRICK_DARK : shade === 1 ? BRICK_MID : BRICK_LIGHT;
+      ctx.fillRect(bx + mortar, by + mortar, brickW, brickH);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(bx + mortar, by + mortar, brickW, 4);
+    }
+  }
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,0,0,' + (flash * 0.55) + ')'; ctx.fillRect(x, y, w, h); }
+  ctx.restore();
+  ctx.strokeStyle = '#5a2d0c'; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
+  const labelH = 32, labelY = y + h/2 - labelH/2;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  roundRect(x+4, labelY, w-8, labelH, 6, true, false);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 16px "Nunito", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(word, x + w/2, labelY + labelH/2, w - 12);
+}
+
+function drawPlayer() {
+  const px = player.x, py = player.y - player.h / 2, pw = player.w, ph = player.h;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(px+pw/2, py+ph+4, pw*0.5, 7, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#1a3a6e';
+  ctx.fillRect(px+4, py+ph-16, 13, 16);
+  ctx.fillRect(px+pw-17, py+ph-16, 13, 16);
+  ctx.fillStyle = '#111';
+  ctx.fillRect(px+2, py+ph-4, 14, 6);
+  ctx.fillRect(px+pw-16, py+ph-4, 14, 6);
+  ctx.fillStyle = '#1a3a6e';
+  roundRect(px+2, py+22, pw-4, ph-38, 5, true, false);
+  ctx.fillStyle = '#eee'; ctx.fillRect(px+pw/2-4, py+22, 8, 14);
+  ctx.fillStyle = '#1a3a6e';
+  ctx.fillRect(px-8, py+24, 12, 22);
+  ctx.fillRect(px+pw-4, py+24, 12, 18);
+  ctx.save();
+  ctx.translate(px-10, py+44); ctx.rotate(-0.2);
+  ctx.fillStyle = '#c60b1e'; ctx.fillRect(0, -10, 20, 14);
+  ctx.fillStyle = '#fff'; ctx.fillRect(2, -8, 16, 10);
+  ctx.fillStyle = '#888';
+  ctx.fillRect(2, -6, 16, 1); ctx.fillRect(2, -4, 16, 1); ctx.fillRect(2, -2, 16, 1);
+  ctx.restore();
+  ctx.fillStyle = '#FDBCB4'; roundRect(px+5, py+2, pw-10, 22, 8, true, false);
+  ctx.fillStyle = '#3d1f00'; roundRect(px+5, py+2, pw-10, 9, 8, true, false);
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(px+11, py+14, 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(px+pw-11, py+14, 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#a05030'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(px+pw/2, py+18, 4, 0.2, Math.PI-0.2); ctx.stroke();
+}
+
+function drawBrainProjectile(p) {
+  const x = p.x, y = p.y, r = p.r;
+  const wobble = Math.sin(Date.now()/200 + p.x*0.1) * 2;
+  ctx.save(); ctx.translate(x, y);
+  const grd = ctx.createRadialGradient(0, 0, r*0.2, 0, 0, r+6);
+  grd.addColorStop(0, 'rgba(255,100,180,0.9)'); grd.addColorStop(1, 'rgba(180,0,100,0)');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(0, 0, r+6+wobble, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e84ba0';
+  ctx.beginPath(); ctx.ellipse(0, 0, r+wobble, r*0.85, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f87ec0';
+  ctx.beginPath(); ctx.ellipse(-r*0.28, -r*0.15, r*0.35, r*0.45, -0.3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(r*0.28, -r*0.15, r*0.35, r*0.45, 0.3, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#c0006a'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0,-r*0.5); ctx.lineTo(0,r*0.5); ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-r*0.55,-r*0.1);
+  ctx.quadraticCurveTo(-r*0.4,-r*0.4,-r*0.2,-r*0.1);
+  ctx.quadraticCurveTo(-r*0.05,r*0.15,-r*0.25,r*0.35);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(function(p) {
+    ctx.save(); ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI*2); ctx.fill(); ctx.restore();
+  });
+}
+
+function drawHUD() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(8, 8, 160, 40, 8, true, false);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 18px "Nunito", sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('Cerebros: ' + bullets, 18, 28);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(W-168, 8, 160, 40, 8, true, false);
+  ctx.fillStyle = '#f1bf00'; ctx.textAlign = 'right';
+  ctx.fillText('Puntos: ' + score, W-18, 28);
+  const hintW = 270;
+  ctx.fillStyle = 'rgba(0,0,0,0.68)';
+  roundRect(W/2-hintW/2, H-62, hintW, 50, 10, true, false);
+  ctx.font = 'bold 13px "Nunito", sans-serif';
+  ctx.fillStyle = '#aaa'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Traduce al espanol:', W/2, H-47);
+  ctx.font = 'bold 24px "Bangers", cursive';
+  ctx.fillStyle = '#f1bf00';
+  ctx.fillText(currentLatvianWord, W/2, H-26);
+  ctx.restore();
+}
+
+// ── Menu ───────────────────────────────────────────────────
+function drawMenu() {
+  drawFlag();
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  roundRect(W/2-265, 55, 530, 440, 18, true, false);
+
+  ctx.font = '54px "Bangers", cursive';
+  ctx.fillStyle = FLAG_YELLOW; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#c60b1e'; ctx.shadowBlur = 18;
+  ctx.fillText('Dispara y Aprende!', W/2, 135);
+  ctx.shadowBlur = 0;
+
+  ctx.font = '17px "Nunito", sans-serif';
+  ctx.fillStyle = '#ccc';
+  ctx.fillText('Aprende espanol disparando cerebros!', W/2, 178);
+
+  // JUGAR
+  btn('JUGAR', W/2, 249, 210, 54, FLAG_YELLOW, '#e8d000', '#111', 30);
+  // INSTRUCCIONES
+  btn('INSTRUCCIONES', W/2, 319, 210, 54, '#1a3a6e', '#254fa0', '#fff', 22);
+  // SALIR
+  btn('SALIR', W/2, 389, 210, 54, FLAG_RED, '#e03030', '#fff', 30);
+
+  ctx.restore();
+}
+
+// ── Instructions ───────────────────────────────────────────
+function drawInstructions() {
+  drawFlag();
+  ctx.save();
+
+  ctx.fillStyle = 'rgba(0,0,0,0.90)';
+  roundRect(W/2-305, 22, 610, 530, 18, true, false);
+
+  // Title
+  ctx.font = '40px "Bangers", cursive';
+  ctx.fillStyle = FLAG_YELLOW; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = FLAG_RED; ctx.shadowBlur = 10;
+  ctx.fillText('INSTRUCCIONES DEL JUEGO', W/2, 64);
+  ctx.shadowBlur = 0;
+
+  ctx.strokeStyle = FLAG_YELLOW; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W/2-260, 86); ctx.lineTo(W/2+260, 86); ctx.stroke();
+
+  // Rules list
+  var rules = [
+    ['🎯', 'Objetivo',
+     'Aparece una palabra en letonio abajo. Traduce al espanol',
+     'disparando la pared de ladrillos con la respuesta correcta.'],
+    ['🖱️', 'Como disparar',
+     'Haz clic en cualquier punto de la pantalla para lanzar',
+     'un proyectil cerebro hacia ese lugar.'],
+    ['✅', 'Acierto',
+     'Si disparas la pared correcta, todas desaparecen,',
+     'ganas 1 punto y recuperas 1 cerebro!'],
+    ['❌', 'Fallo',
+     'Si disparas la pared incorrecta se pone roja',
+     'pero NO desaparece. Pierdes ese cerebro.'],
+    ['💥', 'Pared te alcanza',
+     'Si una pared llega hasta el estudiante, todas se van',
+     'y pierdes 1 cerebro automaticamente.'],
+    ['💀', 'Fin del juego',
+     'El juego termina cuando te quedas sin cerebros.',
+     'Empiczas con 5. El acierto devuelve 1!'],
+  ];
+
+  var startY = 106;
+  var rowH = 60;
+
+  rules.forEach(function(rule, i) {
+    var ry = startY + i * rowH;
+
+    // Row background alternating
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.02)';
+    roundRect(W/2-280, ry + 2, 560, rowH - 4, 8, true, false);
+
+    // Emoji
+    ctx.font = '22px sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(rule[0], W/2 - 268, ry + rowH/2);
+
+    // Label
+    ctx.font = 'bold 14px "Nunito", sans-serif';
+    ctx.fillStyle = FLAG_YELLOW;
+    ctx.fillText(rule[1], W/2 - 236, ry + rowH/2 - 10);
+
+    // Lines
+    ctx.font = '13px "Nunito", sans-serif';
+    ctx.fillStyle = '#ccc';
+    ctx.fillText(rule[2], W/2 - 236, ry + rowH/2 + 6);
+    ctx.fillText(rule[3], W/2 - 236, ry + rowH/2 + 20);
+  });
+
+  // Bottom divider
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W/2-260, 488); ctx.lineTo(W/2+260, 488); ctx.stroke();
+
+  // Back button
+  btn('VOLVER AL MENU', W/2, 502, 250, 40, FLAG_RED, '#e03030', '#fff', 22);
+
+  ctx.restore();
+}
+
+// ── Death screen ───────────────────────────────────────────
+function drawDead() {
+  drawFlag();
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.78)';
+  roundRect(W/2-240, 90, 480, 390, 18, true, false);
+  ctx.font = '50px "Bangers", cursive';
+  ctx.fillStyle = '#c60b1e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
+  ctx.fillText('JUEGO TERMINADO!', W/2, 155);
+  ctx.shadowBlur = 0;
+  ctx.font = 'bold 24px "Nunito", sans-serif';
+  ctx.fillStyle = '#fff'; ctx.fillText('Puntos: ' + score, W/2, 215);
+  ctx.fillStyle = '#f1bf00'; ctx.fillText('Record: ' + highScore, W/2, 248);
+  btn('REINTENTAR',     W/2, 340, 220, 54, FLAG_YELLOW, '#e8d000', '#111', 26);
+  btn('MENU PRINCIPAL', W/2, 410, 220, 54, FLAG_RED,    '#e03030', '#fff', 22);
+  ctx.restore();
+}
+
+// ── Update ─────────────────────────────────────────────────
+function update() {
+  flagOffset = (flagOffset + 0.4) % 120;
+  walls.forEach(function(w) { w.x -= w.speed; if (w.flash > 0) w.flash -= 0.06; });
+
+  var playerRight = player.x + player.w;
+  var touched = false;
+  walls.forEach(function(w) {
+    if (!touched && w.x < playerRight && w.x + w.w > player.x - 10 &&
+        w.y < player.y + player.h/2 && w.y + w.h > player.y - player.h/2) {
+      touched = true;
+      spawnParticles(playerRight, player.y, '#ff4444', 18);
+      walls = [];
+      bullets = Math.max(0, bullets - 1);
+    }
+  });
+
+  if (walls.length > 0 && walls.every(function(w) { return w.x + w.w < 0; })) walls = [];
+  if (walls.length === 0 && gameState === 'playing') spawnWallSet();
+
+  projectiles.forEach(function(p) { p.x += p.vx; p.y += p.vy; p.life -= 0.008; });
+  projectiles = projectiles.filter(function(p) { return p.life > 0 && p.x < W+20 && p.x > -20 && p.y > -20 && p.y < H+20; });
+
+  var toRemoveProj = {};
+  projectiles.forEach(function(proj, pi) {
+    walls.forEach(function(w) {
+      if (toRemoveProj[pi]) return;
+      if (proj.x+proj.r > w.x && proj.x-proj.r < w.x+w.w &&
+          proj.y+proj.r > w.y && proj.y-proj.r < w.y+w.h) {
+        if (w.isCorrect) {
+          spawnParticles(w.x+w.w/2, w.y+w.h/2, '#f1bf00', 20);
+          spawnParticles(w.x+w.w/2, w.y+w.h/2, '#ff80d0', 12);
+          score++;
+          bullets = Math.min(bullets + 1, 99);
+          walls = [];
+          toRemoveProj[pi] = true;
+        } else {
+          w.flash = 1;
+          spawnParticles(proj.x, proj.y, '#ff4444', 10);
+          toRemoveProj[pi] = true;
+        }
+      }
+    });
+  });
+  projectiles = projectiles.filter(function(_, pi) { return !toRemoveProj[pi]; });
+
+  particles.forEach(function(p) { p.x += p.vx; p.y += p.vy; p.vx *= 0.93; p.vy *= 0.93; p.life -= p.decay; });
+  particles = particles.filter(function(p) { return p.life > 0; });
+
+  if (bullets <= 0 && projectiles.length === 0) {
+    if (score > highScore) highScore = score;
+    gameState = 'dead';
+  }
+}
+
+// ── Draw ───────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (gameState === 'menu')         { drawMenu(); return; }
+  if (gameState === 'instructions') { drawInstructions(); return; }
+  if (gameState === 'dead')         { drawDead(); return; }
+
+  drawFlag();
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.setLineDash([6,6]); ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(player.x+player.w+player.gap, 0);
+  ctx.lineTo(player.x+player.w+player.gap, H);
+  ctx.stroke(); ctx.setLineDash([]);
+
+  walls.forEach(function(w) { drawBrickWall(w); });
+  drawPlayer();
+  projectiles.forEach(function(p) { drawBrainProjectile(p); });
+  drawParticles();
+  drawHUD();
+}
+
+function loop() {
+  if (gameState === 'playing') update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
